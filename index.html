@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self'; frame-src 'none'; media-src 'none'; object-src 'none'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Official API Initialization Diagnostic</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="diagnostic.js"></script>
+</head><body><main>
+<h1>Official API initialization diagnostic</h1>
+<p>Public neutral diagnostic hosted on GitHub Pages. No video or channel is selected. No player is constructed, no playback, no account, no credentials.</p>
+<p>Site origin: <code id="origin"></code></p>
+<p>Identity status: the site's actual HTTPS origin can be observed here. Host application identity and YouTube playback authorization are not verified.</p>
+<section aria-label="Consent and local status">
+<div class="control"><button id="neutral" type="button">Check local site and viewport</button></div>
+<pre id="local" role="status">Not checked.</pre>
+<label><input id="consent" type="checkbox" disabled> I choose to contact YouTube for its official IFrame API initialization script. This may share basic connection information with YouTube. No media is selected or played.</label>
+<div class="control"><button id="load" type="button" disabled>Load official API script only</button><button id="close" type="button" disabled>Close diagnostic</button></div>
+<p id="status" role="status" aria-live="polite">IDLE — no provider request.</p>
+</section>
+<div id="area" aria-label="Local screening placeholder"><p>Neutral local placeholder. No player or media.</p></div>
+<p>This site contains no account, game code or media. GitHub logs visitor IP addresses for security; the diagnostic displays viewport information locally without persisting or transmitting its own readings.</p>
+<p>Closing this page's diagnostic removes its script element; the game must close and dispose the entire WebSurface to end the browser session. No automatic retry.</p>
+</main></body></html>
