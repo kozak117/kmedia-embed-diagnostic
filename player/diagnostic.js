@@ -11,23 +11,45 @@ const construct=document.getElementById("construct");
 const close=document.getElementById("close");
 const statusLine=document.getElementById("status");
 const stateLine=document.getElementById("state");
+const eventLine=document.getElementById("event");
 const slot=document.getElementById("slot");
 let phase="REVIEW_DISABLED", generation=0, timer=null, monitor=null, lifetime=null, player=null, ownedIframe=null, scriptNode=null, teardownStarted=false;
 const terminalStates=new Set(["REVIEW_DISABLED","CLOSED","ERROR","TIMEOUT"]);
 const playerStates=new Map([[-1,"UNSTARTED"],[0,"ENDED"],[1,"PLAYING"],[2,"PAUSED"],[3,"BUFFERING"],[5,"CUED"]]);
-function siteOK(){
- return LIVE_APPROVED===true && typeof APPROVED_ORIGIN==="string" && typeof APPROVED_PATH==="string" &&
-  location.protocol==="https:" && location.origin===APPROVED_ORIGIN && location.pathname===APPROVED_PATH &&
-  location.search==="" && location.hash==="";
+function siteReason(){
+ if(LIVE_APPROVED!==true||typeof APPROVED_ORIGIN!=="string"||typeof APPROVED_PATH!=="string")return "REVIEW_DISABLED";
+ if(location.protocol!=="https:")return "HTTPS_REQUIRED";
+ if(location.origin!==APPROVED_ORIGIN)return "ORIGIN_MISMATCH";
+ if(location.pathname!==APPROVED_PATH)return "PATH_MISMATCH";
+ if(location.search!==""||location.hash!=="")return "QUERY_OR_FRAGMENT";
+ if(window.isSecureContext!==true)return "SECURE_CONTEXT_REQUIRED";
+ return null;
 }
-function visibleRect(element){
- if(!element?.isConnected)return false;
- const b=element.getBoundingClientRect(), css=getComputedStyle(element);
- return !document.hidden && document.visibilityState==="visible" &&
-  [b.width,b.height,b.top,b.left,b.bottom,b.right,innerWidth,innerHeight].every(Number.isFinite) &&
-  css.display!=="none" && css.visibility==="visible" && Number(css.opacity)===1 &&
-  b.width>=480 && b.height>=270 && b.top>=0 && b.left>=0 && b.bottom<=innerHeight && b.right<=innerWidth;
+function siteOK(){return siteReason()===null}
+// Script-only gate deliberately matches prior successful Y0: no player exists,
+// so no slot/iframe geometry is required until the separate constructor action.
+function baseReason(){
+ const site=siteReason();if(site)return site;
+ if(document.hidden||document.visibilityState!=="visible")return "DOCUMENT_NOT_VISIBLE";
+ if(!Number.isFinite(innerWidth)||!Number.isFinite(innerHeight)||innerWidth<480||innerHeight<270)return "VIEWPORT_TOO_SMALL_OR_INVALID";
+ if(consent.checked!==true)return "CONSENT_REQUIRED";
+ return null;
 }
+function rectReason(element){
+ try{
+  if(!element?.isConnected)return "ELEMENT_NOT_CONNECTED";
+  const b=element.getBoundingClientRect(), css=getComputedStyle(element);
+  if(document.hidden||document.visibilityState!=="visible")return "DOCUMENT_NOT_VISIBLE";
+  if(![b.width,b.height,b.top,b.left,b.bottom,b.right,innerWidth,innerHeight].every(Number.isFinite))return "NONFINITE_RECT";
+  if(css.display==="none")return "CSS_DISPLAY_NONE";
+  if(css.visibility!=="visible")return "CSS_VISIBILITY";
+  if(Number(css.opacity)!==1)return "CSS_OPACITY";
+  if(b.width<480||b.height<270)return "RECT_TOO_SMALL";
+  if(b.top<0||b.left<0||b.bottom>innerHeight||b.right>innerWidth)return "RECT_OUTSIDE_VIEWPORT";
+  return null;
+ }catch{return "RECT_READ_FAILED"}
+}
+function visibleRect(element){return rectReason(element)===null}
 function visible(){
  try{
   if(!visibleRect(slot))return false;
@@ -46,7 +68,14 @@ function bindIframe(){
   return true;
  }catch{return false}
 }
-function authorized(){return siteOK() && consent.checked && visible()}
+function authorized(){return baseReason()===null && visible()}
+function scriptOnlyAuthorized(){return baseReason()===null}
+function eventStatus(message){eventLine.textContent="LAST_INPUT: "+message}
+function updateIdleControls(){
+ if(phase!=="IDLE")return;
+ const reason=baseReason();load.disabled=reason!==null;
+ statusLine.textContent=reason?"LOAD_BLOCKED: "+reason:"Await checked consent and a real click";
+}
 function setStatus(next,description){phase=next;statusLine.textContent=description||next}
 function clearTimer(){if(timer!==null){clearTimeout(timer);timer=null}}
 function finish(next,description){
@@ -93,7 +122,12 @@ function delay(next,seconds,expectedGen){
  clearTimer();timer=setTimeout(()=>{if(generation===expectedGen&&phase===next)finish("TIMEOUT",next+"_TIMEOUT")},seconds*1000);
 }
 function checkAuthorized(){
- if(!terminalStates.has(phase)&&phase!=="IDLE"&&!authorized())finish("CLOSED","CLOSED: authorization or visibility lost");
+ if(phase==="IDLE"){updateIdleControls();return}
+ if(terminalStates.has(phase))return;
+ if(phase==="SCRIPT_LOADING"||phase==="SCRIPT_READY"){
+  const reason=baseReason();if(reason)finish("CLOSED","CLOSED: "+reason);return;
+ }
+ if(!authorized())finish("CLOSED","CLOSED: authorization or visibility lost");
 }
 function same(event,expectedGen){return generation===expectedGen && player!==null && event?.target===player}
 function acceptEvent(event,expectedGen){
@@ -101,29 +135,42 @@ function acceptEvent(event,expectedGen){
  if(!authorized()||!same(event,expectedGen)){finish("ERROR","PLAYER_EVENT_SCOPE_LOST");return false}
  return true;
 }
-if(siteOK())setStatus("IDLE","Await checked consent and a real click");
-else{load.disabled=true;construct.disabled=true;consent.disabled=true}
+if(siteOK()){setStatus("IDLE","Await checked consent and a real click");updateIdleControls()}
+else{load.disabled=true;construct.disabled=true;consent.disabled=true;statusLine.textContent="LOAD_BLOCKED: "+siteReason()}
+for(const [button,name] of [[load,"LOAD"],[construct,"CONSTRUCT"]]){
+ button.addEventListener("focus",()=>eventStatus(name+"_FOCUS_ONLY_NOT_CLICK"));
+ button.addEventListener("pointerdown",event=>eventStatus(name+(event.isTrusted?"_TRUSTED_POINTERDOWN":"_UNTRUSTED_POINTERDOWN")));
+}
 load.addEventListener("click",event=>{
- if(!event.isTrusted||phase!=="IDLE"||!authorized())return;
+ if(!event.isTrusted){eventStatus("LOAD_REFUSED_UNTRUSTED_CLICK");return}
+ if(phase!=="IDLE"){eventStatus("LOAD_REFUSED_WRONG_PHASE");return}
+ const reason=baseReason();if(reason){eventStatus("LOAD_REFUSED_"+reason);updateIdleControls();return}
+ eventStatus("LOAD_ACCEPTED_TRUSTED_CLICK");
  load.disabled=true;setStatus("SCRIPT_LOADING","SCRIPT_LOADING");
  const g=++generation;
  monitor=setInterval(()=>{if(generation===g)checkAuthorized()},250);
  lifetime=setTimeout(()=>{if(generation===g&&!terminalStates.has(phase))finish("TIMEOUT","DIAGNOSTIC_LIFETIME_TIMEOUT")},420000);
  window.onYouTubeIframeAPIReady=()=>{
   if(generation!==g||phase!=="SCRIPT_LOADING")return;
-  if(!authorized()||typeof window.YT?.Player!=="function"){finish("ERROR","SCRIPT_READY_SCOPE_LOST");return}
+  if(!scriptOnlyAuthorized()||typeof window.YT?.Player!=="function"){finish("ERROR","SCRIPT_READY_SCOPE_LOST");return}
   clearTimer();setStatus("SCRIPT_READY","SCRIPT_READY: official constructor available; no player yet.");
   construct.disabled=false;
  };
  scriptNode=document.createElement("script");
  scriptNode.src="https://www.youtube.com/iframe_api";
  scriptNode.async=true;
+ scriptNode.referrerPolicy="strict-origin-when-cross-origin";
  scriptNode.onerror=()=>{if(generation===g&&phase==="SCRIPT_LOADING")finish("ERROR","OFFICIAL_SCRIPT_ERROR")};
  delay("SCRIPT_LOADING",15,g);
  document.head.appendChild(scriptNode);
 });
 construct.addEventListener("click",event=>{
- if(!event.isTrusted||phase!=="SCRIPT_READY"||!authorized())return;
+ if(!event.isTrusted){eventStatus("CONSTRUCT_REFUSED_UNTRUSTED_CLICK");return}
+ if(phase!=="SCRIPT_READY"){eventStatus("CONSTRUCT_REFUSED_WRONG_PHASE");return}
+ const reason=baseReason();if(reason){eventStatus("CONSTRUCT_REFUSED_"+reason);finish("CLOSED","CLOSED: "+reason);return}
+ const slotFailure=rectReason(slot);if(slotFailure){eventStatus("CONSTRUCT_REFUSED_SLOT_"+slotFailure);return}
+ if(!authorized()){eventStatus("CONSTRUCT_REFUSED_OWNERSHIP");return}
+ eventStatus("CONSTRUCT_ACCEPTED_TRUSTED_CLICK");
  construct.disabled=true;setStatus("CONSTRUCTOR_REQUESTED","CONSTRUCTOR_REQUESTED");
  const g=generation;
  try{
