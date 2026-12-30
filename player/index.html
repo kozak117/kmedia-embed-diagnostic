@@ -4,6 +4,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Official Visible Player Diagnostic</title><link rel="stylesheet" href="style.css"></head>
 <body><main><h1>Official Visible Player Diagnostic</h1>
+<section class="controls" aria-label="Diagnostic controls">
 <p>NASA Goddard natural-sound footage; no narration or music. This isolated diagnostic opens only this candidate, after explicit consent and separate actions.</p>
 <p>Optional official YouTube player sends ordinary connection information to YouTube. Normal provider controls, restrictions and ads remain intact. No account is needed for this diagnostic.</p>
 <label><input id="consent" type="checkbox"> I consent to loading the official YouTube script and, only through a separate button, the official player.</label>
@@ -12,5 +13,9 @@
 <p id="state" role="status" aria-live="polite">PLAYER_STATE: NONE</p>
 <p id="event" role="status" aria-live="polite">LAST_INPUT: NONE</p>
 <p>After PLAYER_READY, click the official player's own Play control once. Report the visible result from your phone while the editor remains foreground. If an error, account prompt or restriction appears, stop. Do not capture or redistribute video.</p>
+</section>
+<section class="player-area" aria-label="Visible player display">
+<p id="geometry" role="status" aria-live="polite">GEOMETRY: awaiting measured slot</p>
 <div id="slot"><div id="player"></div></div>
+</section>
 </main><script src="diagnostic.js"></script></body></html>

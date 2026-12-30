@@ -12,6 +12,7 @@ const close=document.getElementById("close");
 const statusLine=document.getElementById("status");
 const stateLine=document.getElementById("state");
 const eventLine=document.getElementById("event");
+const geometryLine=document.getElementById("geometry");
 const slot=document.getElementById("slot");
 let phase="REVIEW_DISABLED", generation=0, timer=null, monitor=null, lifetime=null, player=null, ownedIframe=null, scriptNode=null, teardownStarted=false;
 const terminalStates=new Set(["REVIEW_DISABLED","CLOSED","ERROR","TIMEOUT"]);
@@ -35,21 +36,36 @@ function baseReason(){
  if(consent.checked!==true)return "CONSENT_REQUIRED";
  return null;
 }
-function rectReason(element){
+function rectReport(element){
+ const issues=[],bounds=null;
  try{
-  if(!element?.isConnected)return "ELEMENT_NOT_CONNECTED";
-  const b=element.getBoundingClientRect(), css=getComputedStyle(element);
-  if(document.hidden||document.visibilityState!=="visible")return "DOCUMENT_NOT_VISIBLE";
-  if(![b.width,b.height,b.top,b.left,b.bottom,b.right,innerWidth,innerHeight].every(Number.isFinite))return "NONFINITE_RECT";
-  if(css.display==="none")return "CSS_DISPLAY_NONE";
-  if(css.visibility!=="visible")return "CSS_VISIBILITY";
-  if(Number(css.opacity)!==1)return "CSS_OPACITY";
-  if(b.width<480||b.height<270)return "RECT_TOO_SMALL";
-  if(b.top<0||b.left<0||b.bottom>innerHeight||b.right>innerWidth)return "RECT_OUTSIDE_VIEWPORT";
-  return null;
- }catch{return "RECT_READ_FAILED"}
+  if(!element?.isConnected)return {issues:["ELEMENT_NOT_CONNECTED"],bounds};
+  const b=element.getBoundingClientRect(),css=getComputedStyle(element);
+  const measured={width:b.width,height:b.height,left:b.left,top:b.top,right:b.right,bottom:b.bottom};
+  if(document.hidden||document.visibilityState!=="visible")issues.push("DOCUMENT_NOT_VISIBLE");
+  if(![b.width,b.height,b.top,b.left,b.bottom,b.right,innerWidth,innerHeight].every(Number.isFinite))issues.push("NONFINITE_RECT");
+  if(css.display==="none")issues.push("CSS_DISPLAY_NONE");
+  if(css.visibility!=="visible")issues.push("CSS_VISIBILITY");
+  if(Number(css.opacity)!==1)issues.push("CSS_OPACITY");
+  if(b.width<480||b.height<270)issues.push("RECT_TOO_SMALL");
+  if(b.top<0||b.left<0||b.bottom>innerHeight||b.right>innerWidth)issues.push("RECT_OUTSIDE_VIEWPORT");
+  return {issues,bounds:measured};
+ }catch{return {issues:["RECT_READ_FAILED"],bounds}}
 }
+function rectReason(element){return rectReport(element).issues[0]??null}
 function visibleRect(element){return rectReason(element)===null}
+// Display-only numeric diagnostics; no rounding or tolerance in acceptance.
+function displayNumber(n){return Number.isFinite(n)&&Math.abs(n)<=100000?n.toFixed(2):"INVALID"}
+function describeRect(name,report){
+ const r=report.bounds,f=displayNumber;
+ return name+" "+(r?f(r.width)+"×"+f(r.height)+" bounds "+f(r.left)+","+f(r.top)+"→"+f(r.right)+","+f(r.bottom):"UNAVAILABLE")+" "+(report.issues.length?report.issues.join("|"):"OK");
+}
+function showGeometry(){
+ const lines=["VIEWPORT "+displayNumber(innerWidth)+"×"+displayNumber(innerHeight),describeRect("SLOT",rectReport(slot))];
+ if(ownedIframe)lines.push(describeRect("IFRAME",rectReport(ownedIframe)));
+ const text=lines.join(" | ");
+ if(geometryLine.textContent!==text)geometryLine.textContent=text;
+}
 function visible(){
  try{
   if(!visibleRect(slot))return false;
@@ -122,6 +138,7 @@ function delay(next,seconds,expectedGen){
  clearTimer();timer=setTimeout(()=>{if(generation===expectedGen&&phase===next)finish("TIMEOUT",next+"_TIMEOUT")},seconds*1000);
 }
 function checkAuthorized(){
+ showGeometry();
  if(phase==="IDLE"){updateIdleControls();return}
  if(terminalStates.has(phase))return;
  if(phase==="SCRIPT_LOADING"||phase==="SCRIPT_READY"){
@@ -135,6 +152,7 @@ function acceptEvent(event,expectedGen){
  if(!authorized()||!same(event,expectedGen)){finish("ERROR","PLAYER_EVENT_SCOPE_LOST");return false}
  return true;
 }
+showGeometry();
 if(siteOK()){setStatus("IDLE","Await checked consent and a real click");updateIdleControls()}
 else{load.disabled=true;construct.disabled=true;consent.disabled=true;statusLine.textContent="LOAD_BLOCKED: "+siteReason()}
 for(const [button,name] of [[load,"LOAD"],[construct,"CONSTRUCT"]]){
@@ -168,6 +186,7 @@ construct.addEventListener("click",event=>{
  if(!event.isTrusted){eventStatus("CONSTRUCT_REFUSED_UNTRUSTED_CLICK");return}
  if(phase!=="SCRIPT_READY"){eventStatus("CONSTRUCT_REFUSED_WRONG_PHASE");return}
  const reason=baseReason();if(reason){eventStatus("CONSTRUCT_REFUSED_"+reason);finish("CLOSED","CLOSED: "+reason);return}
+ showGeometry();
  const slotFailure=rectReason(slot);if(slotFailure){eventStatus("CONSTRUCT_REFUSED_SLOT_"+slotFailure);return}
  if(!authorized()){eventStatus("CONSTRUCT_REFUSED_OWNERSHIP");return}
  eventStatus("CONSTRUCT_ACCEPTED_TRUSTED_CLICK");
@@ -197,7 +216,8 @@ construct.addEventListener("click",event=>{
     }
    }
   });
-  if(!bindIframe()||!authorized()){finish("ERROR","PLAYER_IFRAME_VISIBILITY_OR_OWNERSHIP_LOST");return}
+  if(!bindIframe()||!authorized()){showGeometry();finish("ERROR","PLAYER_IFRAME_VISIBILITY_OR_OWNERSHIP_LOST");return}
+  showGeometry();
   delay("CONSTRUCTOR_REQUESTED",20,g);
  }catch{finish("ERROR","CONSTRUCTOR_ERROR")}
 });
