@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self'; frame-src https://www.youtube.com; connect-src 'none'; media-src 'none'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>KMedia private screen</title><link rel="stylesheet" href="style.css"></head>
+<body><main><h1>KMedia private screen</h1>
+<section class="controls" aria-label="Diagnostic controls">
+<p>NASA Goddard natural-sound footage; no narration or music. This isolated diagnostic opens only this candidate, after explicit consent and separate actions.</p>
+<p>Optional official YouTube player sends ordinary connection information to YouTube. Normal provider controls, restrictions and ads remain intact. No account is needed for this diagnostic.</p>
+<label><input id="consent" type="checkbox"> I consent to loading the official YouTube script and, only through a separate button, the official player.</label>
+<div class="actions"><button id="load" type="button">Load official API script only</button><button id="construct" type="button" disabled>Open official visible player</button><button id="close" type="button">Close</button></div>
+<p id="status" role="status" aria-live="polite">REVIEW_DISABLED</p>
+<p id="state" role="status" aria-live="polite">PLAYER_STATE: NONE</p>
+<p id="event" role="status" aria-live="polite">LAST_INPUT: NONE</p>
+<p>Play, pause and mute in YouTube. Stop on a restriction or sign-in prompt. Wait through ads and buffering. Measure only when you see the intended NASA footage.</p>
+<button id="sample" type="button" disabled>I see the NASA footage · measure now</button>
+</section>
+<section class="player-area" aria-label="Visible player display">
+<p id="geometry" role="status" aria-live="polite">GEOMETRY: awaiting measured slot</p>
+<div id="slot"><div id="player"></div></div>
+</section>
+</main><script src="diagnostic.js"></script></body></html>

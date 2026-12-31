@@ -1,0 +1,34 @@
+*{box-sizing:border-box}
+body{margin:0;background:#20232a;color:#f3f5f7;font:15px/1.35 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:10px}
+h1{font-size:1.4rem;margin:.15rem 0}
+p{margin:.28rem 0}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:.4rem 0}
+button{padding:.4rem .55rem;font:inherit}
+.controls,.player-area{min-width:0}
+.player-area{max-width:560px}
+#slot{width:560px;max-width:100%;height:315px;background:#101215}
+#player,#slot iframe{display:block;width:100%;height:100%;border:0}
+#geometry{font:12px/1.3 monospace;overflow-wrap:anywhere;color:#f3f5f7}
+#status{font-weight:700;color:#9df8b3}
+#state{color:#f5e6b0}
+@media (min-width:940px){
+ main{display:grid;grid-template-columns:minmax(0,1fr) 560px;gap:4px 12px;align-items:start}
+ h1{grid-column:1/-1}
+}
+@media (max-width:579px){
+ #slot{height:calc(56.25vw - 11.25px)}
+}
+
+button:enabled{cursor:pointer;color:#0e1921;background:#a8f4d6;border:1px solid #a8f4d6;border-radius:.35rem}
+button:focus-visible{outline:3px solid #ffd761;outline-offset:2px}
+
+/* The operator can scroll the disclosure column without moving or covering the player. */
+@media (min-width:960px) and (min-height:540px){
+ main{max-width:none;height:100vh;grid-template-columns:1fr min(66vw,150vh);grid-template-rows:auto minmax(0,1fr)}
+ h1{grid-column:1}
+ .controls{grid-column:1;grid-row:2;overflow:auto}
+ .player-area{grid-column:2;grid-row:1/3;max-width:none;align-self:center}
+ #geometry{margin:0 0 4px;max-height:8vh;overflow:auto}
+ #slot{width:100%;height:auto;aspect-ratio:16/9}
+}
